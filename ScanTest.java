@@ -5,6 +5,25 @@ import java.util.zip.*;
 
 public final class ScanTest {
     public static void main(String[] args) throws IOException {
+        String prefix = "12-27 09:01:02.300 ";
+        String device = "/dev/bus/usb/002/003";
+        String logs = prefix + "1000  157  219 I am_proc_start: [0,123,10071,com.ifit.glassos_service,service,test]\n"
+            + prefix + "10071 123  321 D SDS     : openDevice " + device + " PRIVATE\n"
+            + prefix + "123 321 W SindarinUsbDevice: claimInterface failed\n"
+            + prefix + "157 219 I am_proc_died: [0,123,com.ifit.glassos_service,0,0]\n"
+            + prefix + "123 321 D UsbDeviceConnection: close\n"
+            + prefix + "123 321 D USB: open /dev/bus/usb/002/0030\n"
+            + prefix + "123 321 D Other: open file PRIVATE\n"
+            + "------ SYSTEM LOG ------\n"
+            + prefix + "123 321 D SDS: releaseInterface 213c:0002\n"
+            + prefix + "222 333 D USB: closed\n"
+            + "------ PROCESSES AND THREADS (ps) ------\nUSER PID TID NAME\nuser 222 222 sample.process\n";
+        String events = Scan.read(new ByteArrayInputStream(logs.getBytes("UTF-8")));
+        for (String expected : new String[]{"Event candidates: 5", "Device matches: 2",
+                "PID 123   earlier start: com.ifit.glassos_service", "claimInterface (possible error)",
+                "PID 123   unresolved", "timing unverified", "PID 222   snapshot only: sample.process"}) {
+            if (!events.contains(expected) || events.contains("PRIVATE")) throw new AssertionError(events);
+        }
         String grants = "DUMP OF SERVICE usb:\nuser_settings={\n device_permissions=[\n{\n"
             + "device_name=/dev/bus/usb/002/003\nuids=[\n 10021\n 10022\n]\n}\n"
             + "{\ndevice_name=/dev/bus/usb/002/004\nuids=10023\n}\n]\n}\nDUMP OF SERVICE package:\n";
@@ -49,7 +68,7 @@ public final class ScanTest {
         String data = "DUMP OF SERVICE usb:\r\nUSB MANAGER STATE (dumpsys usb):\n"
             + "vendor_id=8508\nproduct_id=2\nserial_number=PRIVATE\ndevice_permissions={\n"
             + "device_name=/dev/bus/usb/002/003\nuids=12345\n}\nDUMP OF SERVICE user:\nuids=999\n";
-        byte[] raw = (data + sample).getBytes("UTF-8");
+        byte[] raw = (data + sample + "\n" + logs).getBytes("UTF-8");
         String result = Scan.read(new ByteArrayInputStream(raw));
         if (!result.contains("vendor_id=8508") || !result.contains("UID 12345")
                 || !result.contains("Possible FD rows: 2") || result.contains("PRIVATE")

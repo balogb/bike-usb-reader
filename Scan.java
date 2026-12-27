@@ -141,9 +141,11 @@ final class Scan {
     }
 
     private final Evidence evidence = new Evidence(TARGET);
+    private final Events events = new Events(TARGET);
 
     private void accept(String line) {
         lines++;
+        events.accept(line, lines);
         if (line.contains("COMMAND") && line.contains("PID") && line.contains("FD")) headers++;
         search(line, line.length());
         inspect(line);
@@ -163,7 +165,8 @@ final class Scan {
     }
 
     private String summary(Lookup lookup) {
-        StringBuilder out = new StringBuilder("Bike USB Grants 1.3   " + TARGET + "\n");
+        StringBuilder out = new StringBuilder("Bike USB Events 1.4   " + TARGET + "\n");
+        events.describe(out, names);
         evidence.describe(out, lookup);
         out.append("Path hits: ").append(hits).append("   File table headers: ").append(headers)
             .append("   Possible FD rows: ").append(fdRows).append('\n');
