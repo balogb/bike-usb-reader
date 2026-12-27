@@ -141,10 +141,12 @@ final class Scan {
     }
 
     private final Evidence evidence = new Evidence(TARGET);
+    private final Results results = new Results(TARGET);
     private final Events events = new Events(TARGET);
 
     private void accept(String line) {
         lines++;
+        results.accept(line, lines);
         events.accept(line, lines);
         if (line.contains("COMMAND") && line.contains("PID") && line.contains("FD")) headers++;
         search(line, line.length());
@@ -165,14 +167,17 @@ final class Scan {
     }
 
     private String summary(Lookup lookup) {
-        StringBuilder out = new StringBuilder("Bike USB Caller 1.5   " + TARGET + "\n");
+        StringBuilder out = new StringBuilder("Bike USB Diagnostics 1.6   " + TARGET + "\n");
+        results.describe(out, names);
+        out.append("Path hits: ").append(hits).append("   Possible FD rows: ").append(fdRows)
+            .append("   Grant UIDs: ").append(evidence.grantCount()).append('\n');
+        for (String match : matches) out.append(match).append('\n');
         events.focus(out, names, evidence);
         events.describe(out, names);
         evidence.describe(out, lookup);
         out.append("Path hits: ").append(hits).append("   File table headers: ").append(headers)
             .append("   Possible FD rows: ").append(fdRows).append('\n');
         out.append("Matches can include historical logs. USB ownership unknown.\n");
-        for (String match : matches) out.append(match).append('\n');
         for (String hint : hints) out.append(hint).append('\n');
         if (!found) return out.append("USB service section missing. Check the main bugreport.").toString();
         out.append("USB service found. Permission does not prove ownership.\n");

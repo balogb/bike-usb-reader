@@ -5,6 +5,20 @@ import java.util.zip.*;
 
 public final class ScanTest {
     public static void main(String[] args) throws IOException {
+        long usbfs = 0x7366627375L;
+        if (!Results.driver(usbfs).equals("usbfs") || !Results.driver(-61).contains("unbound")
+                || !Results.driver(-16).contains("busy") || !Results.driver(-19).contains("gone")
+                || !Results.driver(-13).contains("denied") || !Results.driver(-25).contains("unsupported")
+                || !Results.series(new long[]{usbfs,usbfs,usbfs},1200).contains("usbfs x3")
+                || !Results.series(new long[]{usbfs,-61},600).contains("unbound"))
+            throw new AssertionError("driver decoding");
+        String trace = "usb 2-1: usbfs: process 478 (PRIVATE) did not claim interface 0 before use\n"
+            + "12-26 13:36:50.253 10071 889 900 I SDS : 213c:0002 permission denied PRIVATE\n"
+            + "usbfs: already claimed /dev/bus/usb/002/004\n"
+            + "------ PROCESSES AND THREADS (ps) ------\nUSER PID TID NAME\nuser 889 889 example.driver\n";
+        String clues = Scan.read(new ByteArrayInputStream(trace.getBytes("UTF-8")));
+        if (!clues.contains("message PID 478") || !clues.contains("889 example.driver x1")
+                || !clues.contains("error clues 2") || clues.contains("PRIVATE")) throw new AssertionError(clues);
         String logHeader = "12-26 13:36:50.";
         String usb = "  548  907 I UsbService: open ";
         String capture = logHeader + "249 1000" + usb + "callingUid=10071 caller_pid: 111 packageName=com.ifit.glassos_service PRIVATE\n"

@@ -20,6 +20,8 @@ final class Evidence {
 
     Evidence(String path) { this.path = path; }
 
+    int grantCount() { return grants.size(); }
+
     void accept(String raw, boolean usb) {
         if (raw.startsWith("------") || raw.startsWith("DUMP OF SERVICE")) {
             inFiles = raw.startsWith("------ LIST OF OPEN FILES") || raw.startsWith("------ LSOF ");
