@@ -94,6 +94,10 @@ final class Evidence {
         }
     }
 
+    Set<String> reportApps(int uid) {
+        return apps.get(uid % 100000);
+    }
+
     void describe(StringBuilder out, Scan.Lookup lookup) {
         out.append("USB grants at capture time\n");
         if (grants.isEmpty()) out.append(deviceSeen ? "Device found, no numeric grant parsed.\n"

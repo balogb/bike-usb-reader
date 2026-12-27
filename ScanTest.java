@@ -5,6 +5,26 @@ import java.util.zip.*;
 
 public final class ScanTest {
     public static void main(String[] args) throws IOException {
+        String logHeader = "12-26 13:36:50.";
+        String usb = "  548  907 I UsbService: open ";
+        String capture = logHeader + "249 1000" + usb + "callingUid=10071 caller_pid: 111 packageName=com.ifit.glassos_service PRIVATE\n"
+            + logHeader + "251" + usb + "uid=10072 pid=543 com.ifit.rivendell PRIVATE\n"
+            + logHeader + "252" + usb + "PRIVATE\n"
+            + logHeader + "252  549 907 I USB: open callerPid=887\n"
+            + "------ PROCESSES AND THREADS (ps) ------\nUSER PID TID NAME\nuser 111 111 example.service\n"
+            + "DUMP OF SERVICE package:\nPackages:\n  Package [example.first] (123):\n    userId=10071\n"
+            + "  Package [example.second] (234):\n    userId=10071\n";
+        String result15 = Scan.read(new ByteArrayInputStream(capture.getBytes("UTF-8")));
+        for (String expected : new String[]{"L233107 .249", "L233121 .251", "L233135 .252",
+                "calling UID 10071   report: [example.first, example.second]", "caller PID 111   snapshot only: example.service",
+                "Message app com.ifit.glassos_service", "Unattributed UID 10072", "Mention com.ifit.rivendell",
+                "No recognized caller fields", "Device matches: 0"}) {
+            if (!result15.contains(expected) || result15.contains("PRIVATE") || result15.contains("887"))
+                throw new AssertionError(result15);
+        }
+        String unrelated = Scan.read(new ByteArrayInputStream((logHeader + "249 548 907 I USB: close callerPid=123").getBytes("UTF-8")));
+        if (!unrelated.contains("Expected entry not located") || unrelated.contains("caller PID 123"))
+            throw new AssertionError(unrelated);
         String prefix = "12-27 09:01:02.300 ";
         String device = "/dev/bus/usb/002/003";
         String logs = prefix + "1000  157  219 I am_proc_start: [0,123,10071,com.ifit.glassos_service,service,test]\n"
@@ -68,7 +88,7 @@ public final class ScanTest {
         String data = "DUMP OF SERVICE usb:\r\nUSB MANAGER STATE (dumpsys usb):\n"
             + "vendor_id=8508\nproduct_id=2\nserial_number=PRIVATE\ndevice_permissions={\n"
             + "device_name=/dev/bus/usb/002/003\nuids=12345\n}\nDUMP OF SERVICE user:\nuids=999\n";
-        byte[] raw = (data + sample + "\n" + logs).getBytes("UTF-8");
+        byte[] raw = (data + sample + "\n" + logs + capture).getBytes("UTF-8");
         String result = Scan.read(new ByteArrayInputStream(raw));
         if (!result.contains("vendor_id=8508") || !result.contains("UID 12345")
                 || !result.contains("Possible FD rows: 2") || result.contains("PRIVATE")

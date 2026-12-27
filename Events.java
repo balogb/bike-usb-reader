@@ -25,9 +25,71 @@ final class Events {
 
     Events(String target) { this.target = target; }
 
+    // Anchor to the photographed log records, even when TXT extraction shifts line numbers.
+    private static final int[] LINES = {233107, 233121, 233135};
+    private static final String[] MILLIS = {"249", "251", "252"};
+    private final Event[] focusRows = new Event[3];
+    private final boolean[] duplicate = new boolean[3];
+    private static final String KEY = "(?i)\\b(?:(caller|calling|client|requesting|requester)[ _-]*)?";
+    private static final String SEP = "\\b\\s*(?:[:=]\\s*|\\s+)";
+    private static final Pattern NUMBER = Pattern.compile(KEY + "(uid|pid)" + SEP + "(\\d{1,9})\\b");
+    private static final Pattern APP = Pattern.compile(KEY
+        + "(?:package(?:[ _-]*name)?|pkg|app(?:[ _-]*name)?|process(?:[ _-]*name)?|caller)" + SEP
+        + "[\"']?([a-z][a-z0-9_]*(?:\\.[a-z][a-z0-9_]*)+(?::[a-z0-9_]+)?)(?=[\\s,;\\]}\"')]|$)");
+    private static final Pattern BIKE = Pattern.compile("(?i)\\b(?:com\\.ifit|local\\.bike)\\.[a-z0-9_.:]{1,100}\\b");
+
     private static final class Event {
         String label, pid, process;
         boolean specific;
+        final Map<String,String> details = new LinkedHashMap<>();
+    }
+
+    private void extract(Event e, String body) {
+        Matcher number = NUMBER.matcher(body);
+        while (e.details.size() < 8 && number.find()) {
+            String role = number.group(1) == null ? "Unattributed" : number.group(1);
+            String key = number.group(2).toUpperCase(Locale.US);
+            String value = number.group(3);
+            String detail = role + " " + key + " " + value;
+            if (key.equals("PID") && live.containsKey(value)) detail += " (prior record: " + live.get(value) + ")";
+            e.details.put(detail, key.equals("UID") ? value : null);
+        }
+        Matcher app = APP.matcher(body);
+        while (e.details.size() < 12 && app.find()) {
+            if (app.group(2).length() <= 150) e.details.put((app.group(1) == null ? "Message" : app.group(1))
+                + " app " + app.group(2), null);
+        }
+        Matcher bike = BIKE.matcher(body);
+        while (e.details.size() < 16 && bike.find()) e.details.put("Mention " + bike.group(), null);
+    }
+
+    void focus(StringBuilder out, Map<String,String> names, Evidence evidence) {
+        out.append("Saved report: 12-26 13:36:50   Logger PID 548 (not necessarily the caller)\n");
+        for (int i = 0; i < LINES.length; i++) {
+            Event e = focusRows[i];
+            out.append("L").append(LINES[i]).append(" .").append(MILLIS[i]).append("   ");
+            if (e == null) {
+                out.append("Expected entry not located\n");
+                continue;
+            }
+            out.append(e.label).append('\n');
+            if (duplicate[i]) out.append("  Multiple time matches. Prefer original line number.\n");
+            if (e.details.isEmpty()) out.append("  No recognized caller fields or bike app names\n");
+            for (String detail : e.details.keySet()) {
+                out.append("  ").append(detail);
+                if (e.details.get(detail) != null) {
+                    int uid = Integer.parseInt(e.details.get(detail));
+                    Set<String> apps = evidence.reportApps(uid);
+                    if (apps != null) out.append("   report: ").append(apps);
+                } else if (detail.contains(" PID ") && !detail.contains("(")) {
+                    String pid = detail.substring(detail.lastIndexOf(' ') + 1);
+                    if (!ambiguous.contains(pid) && names.containsKey(pid))
+                        out.append("   snapshot only: ").append(names.get(pid));
+                }
+                out.append('\n');
+            }
+        }
+        out.append("Unattributed IDs and mentions are clues only. No ownership inferred.\n\n");
     }
 
     void accept(String line, int number) {
@@ -72,13 +134,6 @@ final class Events {
         boolean specific = hasPath || lower.contains("213c:0002");
         actions++;
         if (specific) exact++;
-        if (sample.size() >= 16) {
-            if (!specific) return;
-            int index = 0;
-            while (index < sample.size() && sample.get(index).specific) index++;
-            if (index == sample.size()) return;
-            sample.remove(index);
-        }
         Event e = new Event();
         e.pid = log.group(2);
         e.specific = specific;
@@ -86,6 +141,21 @@ final class Events {
         e.label = "L" + number + " " + log.group(1) + " " + kind + " " + action.group()
             + (FAIL.matcher(body).find() ? " (possible error)" : "")
             + (specific ? " [device match]" : " [unverified device]");
+        if (e.pid.equals("548") && log.group(1).startsWith("12-26 13:36:50.") && action.group().equalsIgnoreCase("open")) {
+            for (int i = 0; i < LINES.length; i++) {
+                if (!log.group(1).substring(15).startsWith(MILLIS[i])) continue;
+                extract(e, body);
+                duplicate[i] |= focusRows[i] != null;
+                if (focusRows[i] == null || number == LINES[i]) focusRows[i] = e;
+            }
+        }
+        if (sample.size() >= 16) {
+            if (!specific) return;
+            int index = 0;
+            while (index < sample.size() && sample.get(index).specific) index++;
+            if (index == sample.size()) return;
+            sample.remove(index);
+        }
         sample.add(e);
     }
 

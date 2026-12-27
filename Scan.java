@@ -165,7 +165,8 @@ final class Scan {
     }
 
     private String summary(Lookup lookup) {
-        StringBuilder out = new StringBuilder("Bike USB Events 1.4   " + TARGET + "\n");
+        StringBuilder out = new StringBuilder("Bike USB Caller 1.5   " + TARGET + "\n");
+        events.focus(out, names, evidence);
         events.describe(out, names);
         evidence.describe(out, lookup);
         out.append("Path hits: ").append(hits).append("   File table headers: ").append(headers)

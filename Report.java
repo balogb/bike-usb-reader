@@ -26,7 +26,7 @@ public final class Report extends Activity {
         layout.addView(choose);
         output = new TextView(this);
         output.setTextSize(22);
-        output.setText("Bike USB Events 1.4\nOffline. Select the existing report. No USB access.");
+        output.setText("Bike USB Caller 1.5\nOffline. Select the existing report. No USB access.");
         layout.addView(output);
         choose.setOnClickListener(new View.OnClickListener() {
             public void onClick(View view) {
